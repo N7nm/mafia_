@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>لعبة المافيا - إدارة محمد</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #121212; color: white; display: flex; justify-content: center; padding: 20px; }
+        .container { max-width: 500px; width: 100%; background: #1e1e1e; padding: 30px; border-radius: 20px; box-shadow: 0 15px 35px rgba(0,0,0,0.7); text-align: center; border: 1px solid #333; }
+        h1 { color: #e74c3c; margin-bottom: 5px; }
+        .leader-tag { color: #f1c40f; font-size: 0.9em; margin-bottom: 20px; display: block; }
+        .card { background: #2c3e50; padding: 40px 20px; border-radius: 15px; margin: 20px 0; min-height: 180px; display: flex; flex-direction: column; justify-content: center; transition: 0.3s; border: 1px solid #444; }
+        .name-label { font-size: 1.5em; color: #bdc3c7; margin: 0; }
+        .role-label { font-size: 2.2em; font-weight: bold; color: #fff; margin-top: 10px; text-shadow: 2px 2px 5px rgba(0,0,0,0.5); }
+        .desc { font-size: 0.95em; color: #ecf0f1; margin-top: 15px; line-height: 1.5; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 8px; }
+        .btn { background-color: #e74c3c; color: white; border: none; padding: 15px 30px; font-size: 18px; border-radius: 10px; cursor: pointer; width: 100%; transition: 0.3s; font-weight: bold; }
+        .btn:hover { background-color: #c0392b; transform: translateY(-2px); }
+        .admin-section { margin-top: 30px; padding-top: 20px; border-top: 1px dashed #444; text-align: right; }
+        .admin-table { width: 100%; font-size: 0.85em; border-collapse: collapse; display: none; margin-top: 10px; }
+        .admin-table td { padding: 8px; border-bottom: 1px solid #333; color: #bdc3c7; }
+        .admin-table tr:last-child td { border: none; }
+        .secret { color: #7f8c8d; cursor: pointer; font-size: 0.8em; text-decoration: underline; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🕵️‍♂️ لعبة المافيا</h1>
+    <span class="leader-tag">بإشراف القائد: محمد</span>
+
+    <div id="game-zone">
+        <div class="card" id="display-card">
+            <div id="content-area">
+                <p style="font-size: 1.3em;">جاهزين للعب؟</p>
+                <p>مرر الجوال لأول لاعب واضغط الزر</p>
+            </div>
+        </div>
+        <button class="btn" id="main-btn" onclick="nextStep()">ابدأ كشف الأدوار 🚀</button>
+    </div>
+
+    <div class="admin-section">
+        <span class="secret" onclick="toggleAdmin()">👁️ كشف القائمة كاملة (للقائد محمد فقط)</span>
+        <table id="admin-list" class="admin-table"></table>
+    </div>
+</div>
+
+<script>
+    // القائمة النهائية (12 لاعب)
+    const players = ["الوالد", "اسماعيل", "يوسف", "فارس", "عبدالعزيز", "عبدالاله", "عبدالله", "احمد", "يزيد", "قصي", "زايد", "سامي"];
+    
+    // تعريف الأدوار
+    const rolesInfo = {
+        "مافيا 💀": "مهمتك: أنت وشريكك المافيا تختارون ضحية كل ليلة. في النهار، حاول تخدع المواطنين ولا تخليهم يشكون فيك.",
+        "طبيب 💉": "مهمتك: كل ليلة تختار شخص واحد تحميه. إذا المافيا هجموا عليه، ما يموت. تقدر تحمي نفسك مرة واحدة فقط.",
+        "محقق 🔍": "مهمتك: كل ليلة تختار لاعب وتسأل محمد عنه. محمد بيأشر لك بـ (نعم) إذا كان مافيا، أو (لا) إذا كان مواطن.",
+        "مواطن 👤": "مهمتك: أنت مواطن شريف. اسمع لاتهامات البقية وحاول تكتشف مين المافيا وصوت عليهم في الاجتماع."
+    };
+
+    // توزيع الأدوار: 2 مافيا، 1 طبيب، 1 محقق، 8 مواطنين (المجموع 12)
+    let rolesList = [
+        "مافيا 💀", "مافيا 💀", 
+        "طبيب 💉", 
+        "محقق 🔍", 
+        "مواطن 👤", "مواطن 👤", "مواطن 👤", "مواطن 👤", "مواطن 👤", "مواطن 👤", "مواطن 👤", "مواطن 👤"
+    ];
+
+    let gameData = [];
+    let currentIndex = 0;
+    let showingRole = false;
+
+    function shuffle(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+    }
+
+    function initGame() {
+        // خلط الأدوار عشوائياً
+        shuffle(rolesList);
+        gameData = players.map((name, i) => ({ name: name, role: rolesList[i] }));
+        
+        // تجهيز قائمة محمد السرية
+        const adminTable = document.getElementById('admin-list');
+        adminTable.innerHTML = gameData.map(p => `<tr><td>${p.name}</td><td style="color:white">${p.role}</td></tr>`).join('');
+    }
+
+    function nextStep() {
+        const area = document.getElementById('content-area');
+        const btn = document.getElementById('main-btn');
+
+        if (currentIndex >= gameData.length) {
+            area.innerHTML = `
+                <p style="color: #f1c40f; font-size: 1.5em;">تم توزيع الجميع!</p>
+                <p>الآن أغلق هذه الصفحة أو سلم الجوال لـ <b>محمد</b> ليدير اللعبة.</p>
+            `;
+            btn.style.display = 'none';
+            return;
+        }
+
+        if (!showingRole) {
+            // شاشة "مرر الجوال"
+            area.innerHTML = `
+                <p class="name-label">دور اللاعب:</p>
+                <p class="role-label" style="color:#e74c3c">${gameData[currentIndex].name}</p>
+                <p>خذ الجوال واضغط الزر لرؤية دورك سرّاً</p>
+            `;
+            btn.innerText = "كشف دوري 🔓";
+            showingRole = true;
+        } else {
+            // شاشة "كشف الدور"
+            const role = gameData[currentIndex].role;
+            area.innerHTML = `
+                <p class="name-label">${gameData[currentIndex].name}</p>
+                <p class="role-label">${role}</p>
+                <div class="desc">${rolesInfo[role]}</div>
+                <p style="color:#f39c12; font-weight:bold; margin-top:20px; font-size:0.9em;">⚠️ احفظ دورك جيداً ثم اضغط الزر لإخفائه</p>
+            `;
+            btn.innerText = "تم، أخفِ دوري للي بعدي ➡️";
+            showingRole = false;
+            currentIndex++;
+        }
+    }
+
+    function toggleAdmin() {
+        const table = document.getElementById('admin-list');
+        table.style.display = table.style.display === 'table' ? 'none' : 'table';
+    }
+
+    // تشغيل اللعبة
+    initGame();
+</script>
+
+</body>
+</html>
